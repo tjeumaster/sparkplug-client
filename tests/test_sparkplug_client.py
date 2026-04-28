@@ -58,6 +58,54 @@ class SparkplugTests(unittest.TestCase):
         self.assertEqual(temperature[4], [DataType.DOUBLE])
         self.assertEqual(temperature[13], [42.5])
 
+    def test_payload_encodes_numeric_arrays_as_little_endian_bytes(self) -> None:
+        payload = encode_payload(
+            [
+                Metric("int8_array", [-23, 123], DataType.INT8_ARRAY),
+                Metric("int16_array", [-30000, 30000], DataType.INT16_ARRAY),
+                Metric("int32_array", [123456789, 987654321], DataType.INT32_ARRAY),
+                Metric("float_array", [1.25, 2.5], DataType.FLOAT_ARRAY),
+            ],
+            timestamp=1000,
+        )
+        decoded = _decode_message(payload)
+        int8_array = _decode_message(decoded[2][0])
+        int16_array = _decode_message(decoded[2][1])
+        int32_array = _decode_message(decoded[2][2])
+        float_array = _decode_message(decoded[2][3])
+
+        self.assertEqual(int8_array[4], [DataType.INT8_ARRAY])
+        self.assertEqual(int8_array[16], [bytes.fromhex("e97b")])
+        self.assertEqual(int16_array[16], [bytes.fromhex("d08a3075")])
+        self.assertEqual(int32_array[16], [bytes.fromhex("15cd5b07b168de3a")])
+        self.assertEqual(float_array[16], [struct.pack("<ff", 1.25, 2.5)])
+
+    def test_payload_encodes_boolean_string_and_datetime_arrays(self) -> None:
+        payload = encode_payload(
+            [
+                Metric(
+                    "boolean_array",
+                    [False, False, True, True, False, True, False, False, True, True, False, True],
+                    DataType.BOOLEAN_ARRAY,
+                ),
+                Metric("string_array", ["ABC", "hello"], DataType.STRING_ARRAY),
+                Metric("datetime_array", [1256102875335, 1656107875000], DataType.DATETIME_ARRAY),
+            ],
+            timestamp=1000,
+        )
+        decoded = _decode_message(payload)
+        boolean_array = _decode_message(decoded[2][0])
+        string_array = _decode_message(decoded[2][1])
+        datetime_array = _decode_message(decoded[2][2])
+
+        self.assertEqual(boolean_array[4], [DataType.BOOLEAN_ARRAY])
+        self.assertEqual(boolean_array[16], [bytes.fromhex("0c00000034d0")])
+        self.assertEqual(string_array[16], [b"ABC\x00hello\x00"])
+        self.assertEqual(
+            datetime_array[16],
+            [struct.pack("<QQ", 1256102875335, 1656107875000)],
+        )
+
     def test_null_metric_encodes_null_flag_without_value(self) -> None:
         metric = Metric("offline_value", None, DataType.STRING, is_null=True)
         decoded = _decode_message(encode_payload([metric], timestamp=1000))

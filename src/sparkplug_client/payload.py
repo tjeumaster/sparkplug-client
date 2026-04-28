@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import struct
 from collections.abc import Iterable
 
 from .metrics import DataType, Metric, infer_datatype, utc_millis
@@ -85,5 +86,66 @@ def _set_value(metric_message: object, datatype: DataType, value: object) -> Non
         metric_message.string_value = str(value)
     elif datatype in {DataType.BYTES, DataType.FILE}:
         metric_message.bytes_value = bytes(value)
+    elif datatype in _ARRAY_FORMATS:
+        metric_message.bytes_value = _pack_struct_array(datatype, value)
+    elif datatype == DataType.BOOLEAN_ARRAY:
+        metric_message.bytes_value = _pack_boolean_array(value)
+    elif datatype == DataType.STRING_ARRAY:
+        metric_message.bytes_value = _pack_string_array(value)
+    elif datatype == DataType.DATETIME_ARRAY:
+        metric_message.bytes_value = _pack_struct_array(datatype, value)
     else:
         raise NotImplementedError(f"Encoding {datatype.name} metrics is not implemented")
+
+
+_ARRAY_FORMATS = {
+    DataType.INT8_ARRAY: "b",
+    DataType.INT16_ARRAY: "h",
+    DataType.INT32_ARRAY: "i",
+    DataType.INT64_ARRAY: "q",
+    DataType.UINT8_ARRAY: "B",
+    DataType.UINT16_ARRAY: "H",
+    DataType.UINT32_ARRAY: "I",
+    DataType.UINT64_ARRAY: "Q",
+    DataType.FLOAT_ARRAY: "f",
+    DataType.DOUBLE_ARRAY: "d",
+    DataType.DATETIME_ARRAY: "Q",
+}
+
+
+def _pack_struct_array(datatype: DataType, value: object) -> bytes:
+    values = _as_sequence(value)
+    fmt = "<" + (_ARRAY_FORMATS[datatype] * len(values))
+    try:
+        return struct.pack(fmt, *values)
+    except struct.error as exc:
+        raise ValueError(f"Cannot encode {datatype.name}: {exc}") from exc
+
+
+def _pack_boolean_array(value: object) -> bytes:
+    values = [bool(item) for item in _as_sequence(value)]
+    out = bytearray(struct.pack("<I", len(values)))
+    for offset in range(0, len(values), 8):
+        byte = 0
+        for bit, item in enumerate(values[offset : offset + 8]):
+            if item:
+                byte |= 1 << (7 - bit)
+        out.append(byte)
+    return bytes(out)
+
+
+def _pack_string_array(value: object) -> bytes:
+    out = bytearray()
+    for item in _as_sequence(value):
+        text = str(item)
+        if "\x00" in text:
+            raise ValueError("STRING_ARRAY values cannot contain null characters")
+        out.extend(text.encode("utf-8"))
+        out.append(0)
+    return bytes(out)
+
+
+def _as_sequence(value: object) -> list[object]:
+    if isinstance(value, (str, bytes, bytearray)):
+        raise TypeError("Array metrics require an iterable of values")
+    return list(value)
