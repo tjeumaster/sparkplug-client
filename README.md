@@ -64,6 +64,51 @@ Topics are emitted as:
 - `spBv1.0/{group_id}/DDEATH/{edge_node_id}/{device_id}`
 - `spBv1.0/{group_id}/DDATA/{edge_node_id}/{device_id}`
 
+## Metric Types
+
+These `DataType` values can be published by the current encoder:
+
+| DataType | Python value | Sparkplug value field |
+| --- | --- | --- |
+| `INT8` | `int` | `int_value` |
+| `INT16` | `int` | `int_value` |
+| `INT32` | `int` | `int_value` |
+| `INT64` | `int` | `long_value` |
+| `UINT8` | `int` | `int_value` |
+| `UINT16` | `int` | `int_value` |
+| `UINT32` | `int` | `int_value` |
+| `UINT64` | `int` | `long_value` |
+| `FLOAT` | `float` | `float_value` |
+| `DOUBLE` | `float` | `double_value` |
+| `BOOLEAN` | `bool` | `boolean_value` |
+| `STRING` | `str` | `string_value` |
+| `DATETIME` | `int` UTC epoch milliseconds | `long_value` |
+| `TEXT` | `str` | `string_value` |
+| `UUID` | `str` | `string_value` |
+| `BYTES` | `bytes` | `bytes_value` |
+| `FILE` | `bytes` | `bytes_value` |
+
+The Sparkplug datatype enum also includes these values, but this client does not encode them yet:
+
+- `UNKNOWN`
+- `DATASET`
+- `TEMPLATE`
+- `PROPERTY_SET`
+- `PROPERTY_SET_LIST`
+- `INT8_ARRAY`
+- `INT16_ARRAY`
+- `INT32_ARRAY`
+- `INT64_ARRAY`
+- `UINT8_ARRAY`
+- `UINT16_ARRAY`
+- `UINT32_ARRAY`
+- `UINT64_ARRAY`
+- `FLOAT_ARRAY`
+- `DOUBLE_ARRAY`
+- `BOOLEAN_ARRAY`
+- `STRING_ARRAY`
+- `DATETIME_ARRAY`
+
 `seq` starts at `0`, is included on publishes, increments per message, and wraps after `255`.
 `bdSeq` is included in `NBIRTH` and `NDEATH`, and advances after unexpected disconnects before the next reconnect.
 
